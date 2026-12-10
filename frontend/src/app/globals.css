@@ -1,0 +1,43 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --gabay-sidebar-bg: #000000;
+  --gabay-cyan: #26c2f0;
+  --gabay-cobalt: #0066ff;
+  --gabay-charcoal: #1c1c1f;
+  --gabay-surface: #ffffff;
+  --gabay-canvas: #f7f8fa;
+  --gabay-card-muted: #f2f3f5;
+  --gabay-border: #e5e7eb;
+  --gabay-text-primary: #0a0a0a;
+  --gabay-text-secondary: #6b7280;
+}
+
+@layer base {
+  body {
+    @apply bg-gabay-surface text-[#0A0A0A] font-sans antialiased;
+  }
+}
+
+@layer components {
+  .gabay-card {
+    @apply rounded-card border border-gabay-border bg-white shadow-card;
+  }
+  .gabay-input {
+    @apply w-full rounded-lg border border-gabay-border bg-gabay-card-muted px-3.5 py-2.5 text-sm text-[#0A0A0A] placeholder:text-neutral-400 focus:border-gabay-cyan focus:bg-white focus:outline-none focus:ring-2 focus:ring-gabay-cyan/20 transition;
+  }
+  .gabay-btn-dark {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-gabay-charcoal px-4 py-2 text-sm font-semibold text-white shadow-btn-sm transition hover:bg-black disabled:opacity-50;
+  }
+  .gabay-btn-cyan {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-gabay-cyan px-4 py-2 text-sm font-semibold text-white shadow-btn-sm transition hover:bg-gabay-cyan-hover disabled:opacity-50;
+  }
+  .gabay-btn-cobalt {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-gabay-cobalt px-4 py-2 text-sm font-semibold text-white shadow-btn-sm transition hover:bg-gabay-cobalt-hover disabled:opacity-50;
+  }
+  .gabay-btn-light {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-gabay-border bg-gabay-card-muted px-4 py-2 text-sm font-semibold text-[#111827] shadow-btn-sm transition hover:bg-neutral-200 disabled:opacity-50;
+  }
+}
