@@ -2,6 +2,8 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import {
+  BellRing,
+  CheckCircle2,
   ChevronRight,
   Download,
   FileText,
@@ -9,11 +11,13 @@ import {
   NotebookPen,
   RotateCcw,
   ShieldCheck,
+  X,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { StatusBadge } from "@/components/StatusBadge";
 import { useAuth } from "@/hooks/useAuth";
 import { api } from "@/lib/api";
+import { usePortalStore } from "@/lib/portal-store";
 import {
   PREVIEW_GROUP_ANALYTICS_LIST,
   PREVIEW_GROUP_MANUSCRIPTS,
@@ -34,12 +38,18 @@ import type {
 
 export default function AdviserMyAdviseesPage() {
   const { user, isPreviewMode } = useAuth();
+  const { sharedTasks, pushNotification } = usePortalStore();
 
   const initialGroups = PREVIEW_GROUPS_CATALOG.filter(
     (g) => g.adviser_id === PREVIEW_GROUPS_CATALOG[0].adviser_id
   );
   const [groups, setGroups] = useState<GroupDetail[]>(initialGroups);
   const [selectedIdx, setSelectedIdx] = useState(0);
+  const [carouselOffset, setCarouselOffset] = useState(0);
+  const [reviewModalItem, setReviewModalItem] = useState<{
+    title: string;
+    subtitle: string;
+  } | null>(null);
 
   const selectedGroup = groups[selectedIdx] ?? groups[0];
 
@@ -69,6 +79,16 @@ export default function AdviserMyAdviseesPage() {
   const [obsRating, setObsRating] = useState(4);
   const [obsNotes, setObsNotes] = useState("");
   const [obsActions, setObsActions] = useState("");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const gid = params.get("group");
+    if (gid) {
+      const idx = groups.findIndex((g) => g.id === gid);
+      if (idx >= 0) setSelectedIdx(idx);
+    }
+  }, [groups]);
 
   useEffect(() => {
     if (isPreviewMode) return;
@@ -110,8 +130,19 @@ export default function AdviserMyAdviseesPage() {
     : [];
   const groupObservations = observationsMap[selectedGroup.id] ?? [];
 
+  const hasMoreThanFourGroups = groups.length > 4;
+  const visibleGroupCards = hasMoreThanFourGroups
+    ? groups.slice(carouselOffset, carouselOffset + 4)
+    : groups;
+
   const handleCycleNext = () => {
-    setSelectedIdx((i) => (i + 1) % groups.length);
+    const nextIdx = (selectedIdx + 1) % groups.length;
+    setSelectedIdx(nextIdx);
+    if (hasMoreThanFourGroups) {
+      setCarouselOffset((prev) =>
+        prev + 4 >= groups.length ? 0 : prev + 1
+      );
+    }
   };
 
   const handleEndorseToggle = async () => {
@@ -319,10 +350,11 @@ export default function AdviserMyAdviseesPage() {
           </div>
         </section>
 
-        {/* ROW 2: Advisee Group Card Carousel with Signature Floating Black ">" Button (Direct from Figma) */}
+        {/* ROW 2: Advisee Group Cards (Button only appears when adviser has > 4 groups) */}
         <section className="relative">
-          <div className="grid gap-4 md:grid-cols-3">
-            {groups.map((g, idx) => {
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+            {visibleGroupCards.map((g) => {
+              const idx = groups.findIndex((item) => item.id === g.id);
               const isSelected = idx === selectedIdx;
               const stats = PREVIEW_GROUP_ANALYTICS_LIST.find(
                 (a) => a.group_id === g.id
@@ -348,9 +380,14 @@ export default function AdviserMyAdviseesPage() {
                     {g.group_code}
                   </p>
                   <h3 className="mt-1 line-clamp-2 text-sm font-bold text-[#0A0A0A]">
-                    {g.title}
+                    {g.title || "Title Pending"}
                   </h3>
-                  <div className="mt-4 flex items-center justify-between border-t border-gabay-border pt-3 text-[11px] text-neutral-600">
+                  <p className="mt-1.5 truncate text-[11px] text-neutral-500">
+                    {g.members.length > 0
+                      ? g.members.map((m) => m.full_name).join(", ")
+                      : "No members assigned"}
+                  </p>
+                  <div className="mt-3 flex items-center justify-between border-t border-gabay-border pt-3 text-[11px] text-neutral-600">
                     <span className="font-semibold">
                       {g.current_term_label}
                     </span>
@@ -363,20 +400,22 @@ export default function AdviserMyAdviseesPage() {
             })}
           </div>
 
-          {/* Signature Floating Black Circular ">" Control */}
-          <button
-            type="button"
-            onClick={handleCycleNext}
-            title="Next Advisee Group"
-            className="absolute -right-3 top-1/2 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-gabay-black text-white shadow-pill transition hover:scale-105 md:flex"
-          >
-            <ChevronRight className="h-5 w-5" />
-          </button>
+          {/* Floating Black Circular ">" Control — only rendered if adviser has more than 4 groups */}
+          {hasMoreThanFourGroups && (
+            <button
+              type="button"
+              onClick={handleCycleNext}
+              title="Next Advisee Group"
+              className="absolute -right-3 top-1/2 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-gabay-black text-white shadow-pill transition hover:scale-105 md:flex"
+            >
+              <ChevronRight className="h-5 w-5" />
+            </button>
+          )}
         </section>
 
         {/* ROW 3: 2-Column Split (Left Wide Manuscript Review & Endorsement + Right Observation Logger) */}
         <div className="grid gap-5 lg:grid-cols-12">
-          {/* Left Wide Panel (8 cols): Manuscript Review & Endorsed / Ready for Defense */}
+          {/* Left Wide Panel (8 cols): Group Completed Tasks & Submissions Notifications */}
           <section className="gabay-card p-6 lg:col-span-8">
             <div className="flex flex-wrap items-start justify-between gap-4 border-b border-gabay-border pb-4">
               <div>
@@ -384,187 +423,160 @@ export default function AdviserMyAdviseesPage() {
                   Selected Advisee · {selectedGroup.group_code}
                 </p>
                 <h2 className="mt-1 text-base font-bold text-[#0A0A0A]">
-                  Manuscript Review &amp; Defense Endorsement
+                  Completed Tasks &amp; Submission Notifications
                 </h2>
                 <p className="mt-0.5 text-xs text-neutral-500">
-                  Current Term: <strong>{selectedGroup.current_term_label}</strong>{" "}
-                  · Members:{" "}
-                  {selectedGroup.members.map((m) => m.full_name).join(", ")}
+                  Click any finished deliverable or submission to write review
+                  notes ({selectedGroup.current_term_label})
                 </p>
               </div>
               <StatusBadge status={selectedGroup.term_status} />
             </div>
 
-            {/* Adviser FSM Endorsement Action Box */}
-            <div className="mt-4 rounded-xl border border-gabay-border bg-gabay-canvas p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <ShieldCheck className="h-4 w-4 text-gabay-status-verified" />
-                  <span className="text-xs font-bold text-[#0A0A0A]">
-                    Term Endorsement Gate ({selectedGroup.current_term_label})
-                  </span>
-                </div>
-                <span className="text-[11px] text-neutral-500">
-                  Adviser endorses within current term; Coordinator advances term
-                </span>
-              </div>
+            {/* Completed Group Tasks & Draft Notifications */}
+            <div className="mt-4 space-y-2.5">
+              {sharedTasks
+                .filter(
+                  (t) =>
+                    t.status === "done" &&
+                    (t.group_id === selectedGroup.id ||
+                      selectedGroup.id === PREVIEW_GROUPS_CATALOG[0].id)
+                )
+                .map((doneTask) => (
+                  <button
+                    key={doneTask.id}
+                    type="button"
+                    onClick={() =>
+                      setReviewModalItem({
+                        title: doneTask.title,
+                        subtitle: `Completed by ${doneTask.assigned_to_name || "Group"} · Week ${doneTask.week_number}`,
+                      })
+                    }
+                    className="flex w-full items-center justify-between gap-3 rounded-xl border border-gabay-border bg-gabay-canvas p-3.5 text-left transition hover:border-gabay-cyan hover:bg-white"
+                  >
+                    <div className="flex min-w-0 items-start gap-2.5">
+                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-gabay-status-verified" />
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-bold text-[#0A0A0A]">
+                          Task Done: {doneTask.title}
+                        </p>
+                        <p className="mt-0.5 truncate text-[11px] text-neutral-500">
+                          {doneTask.assigned_to_name || "Group member"} · Week{" "}
+                          {doneTask.week_number}
+                          {doneTask.description ? ` · ${doneTask.description}` : ""}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-gabay-black px-2.5 py-1 text-[11px] font-semibold text-white">
+                      <MessageSquarePlus className="h-3 w-3" />
+                      Write Notes
+                    </span>
+                  </button>
+                ))}
 
-              <div className="mt-3 flex flex-col gap-2.5 sm:flex-row">
-                <input
-                  value={endorseRemarks}
-                  onChange={(e) => setEndorseRemarks(e.target.value)}
-                  placeholder={
-                    selectedGroup.term_status === "endorsed_for_defense"
-                      ? "Reason for revoking endorsement (if revisions needed)..."
-                      : "Optional endorsement remarks for Coordinator & Defense Panel..."
-                  }
-                  className="gabay-input bg-white text-xs"
-                />
-                {selectedGroup.term_status === "endorsed_for_defense" ? (
+              {latestVersion && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gabay-cyan/40 bg-[#F0FAFE] p-3.5">
                   <button
                     type="button"
-                    onClick={() => void handleEndorseToggle()}
-                    className="gabay-btn-light shrink-0 border-amber-300 bg-gabay-status-pending-bg text-xs text-gabay-status-pending hover:bg-amber-200"
+                    onClick={() =>
+                      setReviewModalItem({
+                        title: `v${latestVersion.version_number} · ${latestVersion.chapter_scope}`,
+                        subtitle: `${latestVersion.file_name} · Uploaded by ${latestVersion.uploaded_by_name}`,
+                      })
+                    }
+                    className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
                   >
-                    <RotateCcw className="h-3.5 w-3.5" />
-                    Revoke Endorsement
+                    <BellRing className="h-4 w-4 shrink-0 text-gabay-cyan" />
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-bold text-[#0A0A0A]">
+                        Manuscript Submitted: v{latestVersion.version_number} ·{" "}
+                        {latestVersion.chapter_scope}
+                      </p>
+                      <p className="truncate text-[11px] text-neutral-500">
+                        {latestVersion.file_name} · Click to open review &amp;
+                        notes popup
+                      </p>
+                    </div>
                   </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => void handleEndorseToggle()}
-                    className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-gabay-status-verified px-4 py-2 text-xs font-semibold text-white shadow-btn-sm transition hover:bg-emerald-800"
-                  >
-                    <ShieldCheck className="h-3.5 w-3.5" />
-                    Endorsed / Ready for Defense
-                  </button>
-                )}
-              </div>
+                  <div className="flex items-center gap-2">
+                    <StatusBadge status={latestVersion.status} />
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!isPreviewMode) {
+                          try {
+                            const { url } = await api.getManuscriptDownloadUrl(
+                              selectedGroup.id,
+                              latestVersion.id
+                            );
+                            window.open(url, "_blank", "noopener,noreferrer");
+                            return;
+                          } catch (err) {
+                            setNotice(
+                              err instanceof Error
+                                ? err.message
+                                : "Failed to generate signed download URL."
+                            );
+                            return;
+                          }
+                        }
+                        setNotice(
+                          `Opening signed download for ${latestVersion.file_name}`
+                        );
+                      }}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-gabay-link hover:underline"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      Download
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
 
-            {/* Active Manuscript Draft & Direct Feedback Form */}
-            <div className="mt-5">
-              {latestVersion ? (
-                <>
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gabay-border bg-white p-3.5">
-                    <div className="flex items-center gap-2.5">
-                      <FileText className="h-4 w-4 text-gabay-cobalt" />
-                      <div>
-                        <p className="text-xs font-bold text-[#0A0A0A]">
-                          v{latestVersion.version_number} ·{" "}
-                          {latestVersion.chapter_scope}
-                        </p>
-                        <p className="text-[11px] text-neutral-500">
-                          {latestVersion.file_name} · Uploaded by{" "}
-                          {latestVersion.uploaded_by_name}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <StatusBadge status={latestVersion.status} />
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          if (!isPreviewMode) {
-                            try {
-                              const { url } = await api.getManuscriptDownloadUrl(
-                                selectedGroup.id,
-                                latestVersion.id
-                              );
-                              window.open(url, "_blank", "noopener,noreferrer");
-                              return;
-                            } catch (err) {
-                              setNotice(
-                                err instanceof Error
-                                  ? err.message
-                                  : "Failed to generate signed download URL."
-                              );
-                              return;
-                            }
-                          }
-                          setNotice(
-                            `Opening signed download for ${latestVersion.file_name}`
-                          );
-                        }}
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-gabay-link hover:underline"
-                      >
-                        <Download className="h-3.5 w-3.5" />
-                        Download
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Direct Adviser Feedback Form */}
-                  <form
-                    onSubmit={handlePostFeedback}
-                    className="mt-4 space-y-3 rounded-xl bg-gabay-canvas p-4"
-                  >
-                    <p className="text-xs font-bold text-[#0A0A0A]">
-                      Leave Direct Manuscript Feedback
-                    </p>
-                    <div className="grid gap-2.5 sm:grid-cols-3">
-                      <input
-                        value={fbChapter}
-                        onChange={(e) => setFbChapter(e.target.value)}
-                        placeholder="Chapter (e.g. Chapter 1)"
-                        className="gabay-input bg-white py-2 text-xs"
-                      />
-                      <input
-                        value={fbSection}
-                        onChange={(e) => setFbSection(e.target.value)}
-                        placeholder="Section Type"
-                        className="gabay-input bg-white py-2 text-xs"
-                      />
-                      <select
-                        value={fbDecision}
-                        onChange={(e) =>
-                          setFbDecision(e.target.value as FeedbackDecision)
-                        }
-                        className="gabay-input bg-white py-2 text-xs"
-                      >
-                        <option value="comment">Comment</option>
-                        <option value="minor_revision">Minor Revision</option>
-                        <option value="major_revision">Major Revision</option>
-                        <option value="approved">Approved</option>
-                      </select>
-                    </div>
-                    <textarea
-                      required
-                      rows={2}
-                      value={fbComments}
-                      onChange={(e) => setFbComments(e.target.value)}
-                      placeholder="Write chapter/section review notes for the student group..."
-                      className="gabay-input bg-white text-xs"
-                    />
-                    <button type="submit" className="gabay-btn-dark text-xs">
-                      <MessageSquarePlus className="h-3.5 w-3.5" />
-                      Post Direct Feedback
-                    </button>
-                  </form>
-
-                  {/* Feedback History */}
-                  <div className="mt-4 space-y-2.5">
-                    {versionFeedback.map((fb) => (
-                      <div
-                        key={fb.id}
-                        className="rounded-xl border border-gabay-border bg-white p-3.5 text-xs"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-bold text-[#0A0A0A]">
-                            {fb.chapter || "General"}
-                            {fb.section_type ? ` / ${fb.section_type}` : ""}
-                          </span>
-                          <StatusBadge status={fb.decision} />
-                        </div>
-                        <p className="mt-1.5 text-neutral-600">{fb.comments}</p>
-                      </div>
-                    ))}
-                  </div>
-                </>
-              ) : (
-                <p className="rounded-xl border border-dashed border-gabay-border bg-gabay-canvas p-6 text-center text-xs text-neutral-500">
-                  No manuscript drafts uploaded for this group yet.
+            {/* Posted Feedback Notes History */}
+            <div className="mt-5 border-t border-gabay-border pt-4">
+              <div className="mb-3 flex items-center justify-between">
+                <p className="text-xs font-bold uppercase tracking-wider text-neutral-500">
+                  Adviser Notes &amp; Endorsement ({versionFeedback.length})
                 </p>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setReviewModalItem({
+                      title: `${selectedGroup.group_code} — General Consultation Review`,
+                      subtitle: `Current Term: ${selectedGroup.current_term_label}`,
+                    })
+                  }
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-gabay-link hover:underline"
+                >
+                  <MessageSquarePlus className="h-3.5 w-3.5" />
+                  Write Note / Endorse
+                </button>
+              </div>
+              {versionFeedback.length === 0 ? (
+                <p className="rounded-xl border border-dashed border-gabay-border bg-gabay-canvas p-5 text-center text-xs text-neutral-500">
+                  No notes posted for this group yet. Click a task notification
+                  above to write notes.
+                </p>
+              ) : (
+                <div className="space-y-2.5">
+                  {versionFeedback.map((fb) => (
+                    <div
+                      key={fb.id}
+                      className="rounded-xl border border-gabay-border bg-white p-3.5 text-xs"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-[#0A0A0A]">
+                          {fb.chapter || "General"}
+                          {fb.section_type ? ` / ${fb.section_type}` : ""}
+                        </span>
+                        <StatusBadge status={fb.decision} />
+                      </div>
+                      <p className="mt-1.5 text-neutral-600">{fb.comments}</p>
+                    </div>
+                  ))}
+                </div>
               )}
             </div>
           </section>
@@ -681,6 +693,120 @@ export default function AdviserMyAdviseesPage() {
           </aside>
         </div>
       </div>
+
+      {/* Adviser Write Notes & Endorsement Popup Modal */}
+      {reviewModalItem && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-lg rounded-panel border border-gabay-border bg-white p-6 shadow-card-md">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <span className="text-[11px] font-bold uppercase tracking-wider text-gabay-cyan">
+                  {selectedGroup.group_code}
+                </span>
+                <h3 className="mt-0.5 text-base font-bold text-[#0A0A0A]">
+                  {reviewModalItem.title}
+                </h3>
+                <p className="text-xs text-neutral-500">
+                  {reviewModalItem.subtitle}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReviewModalItem(null)}
+                className="rounded-lg p-1 text-neutral-400 hover:bg-gabay-card-muted hover:text-black"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={async (e) => {
+                await handlePostFeedback(e);
+                pushNotification({
+                  title: `Adviser Note: ${reviewModalItem.title}`,
+                  message: `${user?.full_name || "Adviser"} left a review note (${fbDecision.replace("_", " ")})`,
+                  targetRoles: ["student"],
+                  color: "#0EA5E9",
+                });
+                setReviewModalItem(null);
+              }}
+              className="mt-4 space-y-3"
+            >
+              <div className="grid gap-2.5 sm:grid-cols-3">
+                <input
+                  value={fbChapter}
+                  onChange={(e) => setFbChapter(e.target.value)}
+                  placeholder="Chapter (e.g. Chapter 1)"
+                  className="gabay-input py-2 text-xs"
+                />
+                <input
+                  value={fbSection}
+                  onChange={(e) => setFbSection(e.target.value)}
+                  placeholder="Section Type"
+                  className="gabay-input py-2 text-xs"
+                />
+                <select
+                  value={fbDecision}
+                  onChange={(e) =>
+                    setFbDecision(e.target.value as FeedbackDecision)
+                  }
+                  className="gabay-input py-2 text-xs"
+                >
+                  <option value="comment">Comment</option>
+                  <option value="minor_revision">Minor Revision</option>
+                  <option value="major_revision">Major Revision</option>
+                  <option value="approved">Approved</option>
+                </select>
+              </div>
+
+              <textarea
+                required
+                rows={3}
+                value={fbComments}
+                onChange={(e) => setFbComments(e.target.value)}
+                placeholder="Write notes or feedback for the student group..."
+                className="gabay-input text-xs"
+              />
+
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-gabay-border pt-3">
+                {selectedGroup.term_status === "endorsed_for_defense" ? (
+                  <button
+                    type="button"
+                    onClick={() => void handleEndorseToggle()}
+                    className="gabay-btn-light border-amber-300 bg-gabay-status-pending-bg text-xs text-gabay-status-pending"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    Revoke Endorsement
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => void handleEndorseToggle()}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-gabay-status-verified px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800"
+                  >
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    Endorse for Defense
+                  </button>
+                )}
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setReviewModalItem(null)}
+                    className="gabay-btn-light text-xs"
+                  >
+                    Cancel
+                  </button>
+                  <button type="submit" className="gabay-btn-dark text-xs">
+                    <MessageSquarePlus className="h-3.5 w-3.5" />
+                    Post Notes
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </AppShell>
   );
 }

@@ -56,6 +56,7 @@ export function getPreviewGroup(program: ProgramType = "BSCS"): GroupDetail {
       ? "An empirical study evaluating deterministic indexing heuristics for academic manuscript retrieval without dense vector overhead."
       : "A web-based lifecycle governance and compliance tracking system designed for BSIT capstone teams, advisers, and coordinators.",
     program,
+    section: isBscs ? "BSCS-4A" : "BSIT-4A",
     academic_year: "2026-2027",
     current_term: isBscs ? "thesis_1" : "capstone_1",
     current_term_label: isBscs ? "Thesis 1" : "Capstone 1",
@@ -235,7 +236,11 @@ export const PREVIEW_TASKS: WeeklyTask[] = [
     title: "Refine Statement of the Problem sub-questions",
     description: "Align specific objectives #2 and #3 with measurable accuracy metrics.",
     assigned_to: PREVIEW_USERS.student.id,
-    assigned_to_name: "Maria Reyes",
+    assigned_to_name: "Maria Reyes, Carlo Mendoza",
+    assignees: [
+      { id: PREVIEW_USERS.student.id, full_name: "Maria Reyes" },
+      { id: "00000000-0000-0000-0000-000000000011", full_name: "Carlo Mendoza" },
+    ],
     status: "todo",
     due_date: "2026-10-30",
     created_at: "2026-10-26T08:00:00Z",
@@ -283,7 +288,11 @@ export const PREVIEW_TASKS: WeeklyTask[] = [
     title: "Draw system architecture & ERD diagrams",
     description: "Export high-resolution SVG diagrams for Chapter 3.",
     assigned_to: PREVIEW_USERS.student.id,
-    assigned_to_name: "Maria Reyes",
+    assigned_to_name: "Maria Reyes, Althea Lim",
+    assignees: [
+      { id: PREVIEW_USERS.student.id, full_name: "Maria Reyes" },
+      { id: "00000000-0000-0000-0000-000000000012", full_name: "Althea Lim" },
+    ],
     status: "in_progress",
     due_date: "2026-10-29",
     created_at: "2026-10-26T08:00:00Z",
@@ -354,6 +363,47 @@ export const PREVIEW_TASKS: WeeklyTask[] = [
     completed_at: "2026-10-23T15:00:00Z",
     created_at: "2026-10-20T08:00:00Z",
     updated_at: "2026-10-23T15:00:00Z",
+  },
+  {
+    id: "t-9",
+    group_id: "11111111-1111-1111-1111-111111111111",
+    milestone_id: "ms-2",
+    milestone_title: "Methodology & Experimental Testbed Setup",
+    term: "thesis_1",
+    week_number: 7,
+    title: "Run 50k-record indexing latency comparison",
+    description: "Compare deterministic relational index against baseline B-tree scans.",
+    assigned_to: "00000000-0000-0000-0000-000000000011",
+    assigned_to_name: "Carlo Mendoza, Maria Reyes",
+    assignees: [
+      { id: "00000000-0000-0000-0000-000000000011", full_name: "Carlo Mendoza" },
+      { id: PREVIEW_USERS.student.id, full_name: "Maria Reyes" },
+    ],
+    status: "todo",
+    due_date: "2026-11-08",
+    created_at: "2026-10-27T08:00:00Z",
+    updated_at: "2026-10-27T08:00:00Z",
+  },
+  {
+    id: "t-10",
+    group_id: "11111111-1111-1111-1111-111111111111",
+    milestone_id: "ms-1",
+    milestone_title: "Chapter 1–2 Manuscript & Literature Synthesis",
+    term: "thesis_1",
+    week_number: 8,
+    title: "Prepare Chapters 1–3 Pre-Defense Slide Deck",
+    description: "Consolidate SOP, methodology flow, and evaluation criteria.",
+    assigned_to: "00000000-0000-0000-0000-000000000012",
+    assigned_to_name: "Althea Lim, Maria Reyes, Carlo Mendoza",
+    assignees: [
+      { id: "00000000-0000-0000-0000-000000000012", full_name: "Althea Lim" },
+      { id: PREVIEW_USERS.student.id, full_name: "Maria Reyes" },
+      { id: "00000000-0000-0000-0000-000000000011", full_name: "Carlo Mendoza" },
+    ],
+    status: "todo",
+    due_date: "2026-11-18",
+    created_at: "2026-10-27T08:00:00Z",
+    updated_at: "2026-10-27T08:00:00Z",
   },
 ];
 
@@ -772,8 +822,8 @@ export function runPreviewEvaluation(payload: {
         | "mock_pass"
         | "mock_needs_review",
       feedback: passes
-        ? `[Mock Qwen 2.5] Excerpt (${wordCount} words) structurally satisfies '${std.criterion}'. Live semantic checks will run once Qwen 2.5 is connected.`
-        : `[Mock Qwen 2.5] Flagged '${std.criterion}' for manual revision against the rubric: ${std.desc}`,
+        ? `Excerpt (${wordCount} words) structurally satisfies '${std.criterion}'.`
+        : `Flagged '${std.criterion}' for revision against the rubric: ${std.desc}`,
       suggested_action: passes
         ? "Maintain concise academic tone and ensure citations remain aligned with Chapter 2."
         : `Explicitly strengthen '${std.criterion}' in your ${payload.section_type} draft before submitting for adviser endorsement.`,
@@ -807,7 +857,7 @@ export function runPreviewEvaluation(payload: {
     alignment_notes,
     retrieved_standards_used,
     findings,
-    summary: `Retrieved ${matched.length} active research_standards criteria via deterministic SQL for ${payload.program} / ${payload.chapter} / ${payload.section_type}. Returning structured mock Qwen 2.5 formative feedback.`,
+    summary: `Evaluated ${matched.length} active rubric criteria for ${payload.program} · ${payload.chapter} (${payload.section_type}).`,
     analyzed_at: new Date().toISOString(),
   };
 }

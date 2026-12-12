@@ -72,6 +72,7 @@ export interface GroupSummary {
   group_code: string;
   title: string;
   program: ProgramType;
+  section?: string | null;
   academic_year: string;
   current_term: CurriculumTerm;
   current_term_label: string;
@@ -100,6 +101,7 @@ export interface GroupDetail {
   title: string;
   abstract?: string | null;
   program: ProgramType;
+  section?: string | null;
   academic_year: string;
   current_term: CurriculumTerm;
   current_term_label: string;
@@ -171,6 +173,7 @@ export interface Milestone {
   status: MilestoneStatus;
   progress_percent: number;
   sort_order: number;
+  color?: string | null;
   created_by?: string | null;
   created_at: string;
   updated_at: string;
@@ -188,6 +191,7 @@ export interface WeeklyTask {
   description?: string | null;
   assigned_to?: string | null;
   assigned_to_name?: string | null;
+  assignees?: { id: string; full_name: string }[];
   status: TaskStatus;
   due_date?: string | null;
   completed_at?: string | null;
@@ -384,4 +388,54 @@ export interface OverviewAnalytics {
   by_term: Record<string, number>;
   by_status: Record<string, number>;
   groups: GroupAnalytics[];
+}
+
+export type ScheduleAudience = "both" | "adviser" | "student" | "coordinator";
+export type ScheduleCalendarScope = "ALL" | "BSCS" | "BSIT";
+
+export interface ScheduleEventItem {
+  id: string;
+  title: string;
+  description: string;
+  date: string; // YYYY-MM-DD
+  time: string;
+  location: string;
+  color: string;
+  priorityLabel: string;
+  audience: ScheduleAudience;
+  calendarScope: ScheduleCalendarScope;
+  groupLabel?: string;
+  createdByRole: RoleName;
+  createdAt: string;
+}
+
+export interface PortalNotification {
+  id: string;
+  title: string;
+  message: string;
+  targetRoles: RoleName[];
+  read: boolean;
+  createdAt: string;
+  color?: string;
+}
+
+export interface InboxMessage {
+  id: string;
+  senderId: string;
+  senderName: string;
+  senderEmail: string;
+  senderRole: RoleName;
+  recipientId: string;
+  recipientName: string;
+  recipientEmail: string;
+  recipientRole: RoleName;
+  subject: string;
+  body: string;
+  read: boolean;
+  createdAt: string;
+}
+
+export interface CustomWeek {
+  weekNumber: number;
+  label: string;
 }

@@ -2,12 +2,13 @@
 -- GABAY End-to-End Local / Supabase Seed Script
 -- Run AFTER supabase/schema.sql in Supabase SQL Editor.
 --
--- Seeded Login Credentials (Password for ALL accounts: GabayPass123!)
+-- Seeded Login Credentials (Password for default demo accounts: GabayPass123!)
 --   1. Coordinator : coord.villanueva@gabay.edu.ph
 --   2. Adviser     : dr.santos@gabay.edu.ph
 --   3. BSCS Student: maria.reyes@gabay.edu.ph   (Group 1 · BSCS-2026-01 · Thesis 1)
 --   4. BSCS Student: carlo.mendoza@gabay.edu.ph (Group 1 · BSCS-2026-01 · Thesis 1)
 --   5. BSIT Student: kenji.tan@gabay.edu.ph     (Group 2 · BSIT-2026-01 · Capstone 1)
+--   6. Admin/Coord : admin123@gabay.edu.ph      (Password: admin123)
 -- ============================================================================
 
 DO $$
@@ -17,6 +18,7 @@ DECLARE
     v_bscs_s1_id UUID := '10000000-0000-0000-0000-000000000003';
     v_bscs_s2_id UUID := '10000000-0000-0000-0000-000000000004';
     v_bsit_s1_id UUID := '10000000-0000-0000-0000-000000000005';
+    v_admin_id   UUID := '10000000-0000-0000-0000-000000000006';
 
     v_bscs_grp_id UUID := '20000000-0000-0000-0000-000000000001';
     v_bsit_grp_id UUID := '20000000-0000-0000-0000-000000000002';
@@ -31,7 +33,8 @@ DECLARE
     v_role_student SMALLINT;
     v_role_adviser SMALLINT;
     v_role_coord   SMALLINT;
-    v_pw_hash      TEXT := crypt('GabayPass123!', gen_salt('bf'));
+    v_pw_hash       TEXT := crypt('GabayPass123!', gen_salt('bf'));
+    v_admin_pw_hash TEXT := crypt('admin123', gen_salt('bf'));
 BEGIN
     SELECT id INTO v_role_student FROM public.roles WHERE name = 'student';
     SELECT id INTO v_role_adviser FROM public.roles WHERE name = 'adviser';
@@ -81,6 +84,13 @@ BEGIN
             '{"provider":"email","providers":["email"]}'::jsonb,
             '{"full_name":"Kenji Tan","role":"student"}'::jsonb,
             NOW(), NOW(), '', '', '', ''
+        ),
+        (
+            v_admin_id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
+            'admin123@gabay.edu.ph', v_admin_pw_hash, NOW(),
+            '{"provider":"email","providers":["email"]}'::jsonb,
+            '{"full_name":"Gabay Admin","role":"coordinator"}'::jsonb,
+            NOW(), NOW(), '', '', '', ''
         )
     ON CONFLICT (id) DO NOTHING;
 
@@ -92,7 +102,7 @@ BEGIN
         jsonb_build_object('sub', u.id::text, 'email', u.email),
         'email', NOW(), NOW(), NOW()
     FROM auth.users u
-    WHERE u.id IN (v_coord_id, v_adviser_id, v_bscs_s1_id, v_bscs_s2_id, v_bsit_s1_id)
+    WHERE u.id IN (v_coord_id, v_adviser_id, v_bscs_s1_id, v_bscs_s2_id, v_bsit_s1_id, v_admin_id)
     ON CONFLICT DO NOTHING;
 
     -- ------------------------------------------------------------------------
@@ -104,7 +114,8 @@ BEGIN
         (v_adviser_id, v_role_adviser, 'dr.santos@gabay.edu.ph',        'Dr. Elena Santos',       'FAC-104',    NULL,   TRUE),
         (v_bscs_s1_id, v_role_student, 'maria.reyes@gabay.edu.ph',      'Maria Reyes',            '2023-01042', 'BSCS', TRUE),
         (v_bscs_s2_id, v_role_student, 'carlo.mendoza@gabay.edu.ph',    'Carlo Mendoza',          '2023-01089', 'BSCS', TRUE),
-        (v_bsit_s1_id, v_role_student, 'kenji.tan@gabay.edu.ph',        'Kenji Tan',              '2023-02018', 'BSIT', TRUE)
+        (v_bsit_s1_id, v_role_student, 'kenji.tan@gabay.edu.ph',        'Kenji Tan',              '2023-02018', 'BSIT', TRUE),
+        (v_admin_id,   v_role_coord,   'admin123@gabay.edu.ph',         'Gabay Admin',            'ADMIN-123',  NULL,   TRUE)
     ON CONFLICT (id) DO NOTHING;
 
     -- ------------------------------------------------------------------------

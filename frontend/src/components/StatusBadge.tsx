@@ -85,8 +85,8 @@ export function formatStatusLabel(status: string): string {
     pending: "Pending",
     verified: "Verified",
     rejected: "Returned",
-    mock_pass: "Aligned (Mock)",
-    mock_needs_review: "Needs Review (Mock)",
+    mock_pass: "Aligned",
+    mock_needs_review: "Needs Review",
   };
   return map[status] ?? status.replaceAll("_", " ");
 }

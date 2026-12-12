@@ -7,7 +7,6 @@ import {
   FileText,
   History,
   MessageSquare,
-  Paperclip,
   Sparkles,
   Upload,
 } from "lucide-react";
@@ -332,14 +331,7 @@ export default function StudentManuscriptEvaluatorPage() {
                     </option>
                   ))}
                 </select>
-                <span className="rounded-full bg-gabay-black px-2.5 py-1 text-[11px] font-semibold text-white">
-                  {group.program} Track
-                </span>
               </div>
-
-              <span className="text-[11px] font-medium text-neutral-500">
-                Endpoint: <code>POST /api/evaluations/analyze</code>
-              </span>
             </div>
 
             {/* Manuscript Draft / Excerpt Editor Surface */}
@@ -359,7 +351,7 @@ export default function StudentManuscriptEvaluatorPage() {
                 value={excerptText}
                 onChange={(e) => setExcerptText(e.target.value)}
                 placeholder="Paste a chapter section from your manuscript or attach a .docx / .pdf file..."
-                className="w-full resize-y bg-transparent text-sm leading-relaxed text-[#0A0A0A] focus:outline-none"
+                className="w-full resize-none bg-transparent text-sm leading-relaxed text-[#0A0A0A] focus:outline-none"
               />
             </div>
 
@@ -379,7 +371,7 @@ export default function StudentManuscriptEvaluatorPage() {
                 onClick={() => fileInputRef.current?.click()}
                 className="gabay-btn-cyan min-w-[165px] justify-center text-xs"
               >
-                <Paperclip className="h-3.5 w-3.5" />+ Add Attachment
+                + Add Attachment
               </button>
 
               <button
@@ -402,11 +394,11 @@ export default function StudentManuscriptEvaluatorPage() {
                 </h2>
                 <p className="text-[11px] text-neutral-500">
                   {evalResult
-                    ? `${evalResult.matched_standards_count} SQL standards matched · ${evalResult.model}`
+                    ? `${evalResult.matched_standards_count} standards evaluated`
                     : "Run evaluation to check criteria"}
                 </p>
               </div>
-              <StatusBadge label="Mock Qwen 2.5" tone="active" />
+              <StatusBadge label="Rubric Check" tone="active" />
             </div>
 
             {evalResult && (

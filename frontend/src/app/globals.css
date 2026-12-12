@@ -19,6 +19,12 @@
   body {
     @apply bg-gabay-surface text-[#0A0A0A] font-sans antialiased;
   }
+  h1, h2, h3 {
+    @apply font-display tracking-tight;
+  }
+  textarea {
+    @apply resize-none;
+  }
 }
 
 @layer components {
