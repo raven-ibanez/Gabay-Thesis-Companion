@@ -78,6 +78,7 @@ export const PREVIEW_GROUPS_CATALOG: GroupDetail[] = [
     abstract:
       "Web-based inventory forecasting and vaccination registry tailored for municipal health units.",
     program: "BSIT",
+    section: "BSIT-4A",
     academic_year: "2026-2027",
     current_term: "capstone_1",
     current_term_label: "Capstone 1",
@@ -118,6 +119,7 @@ export const PREVIEW_GROUPS_CATALOG: GroupDetail[] = [
     abstract:
       "Causal dependency modeling over OpenTelemetry spans to isolate root-cause latency anomalies.",
     program: "BSCS",
+    section: "BSCS-4B",
     academic_year: "2026-2027",
     current_term: "thesis_2",
     current_term_label: "Thesis 2",
@@ -149,6 +151,7 @@ export const PREVIEW_GROUPS_CATALOG: GroupDetail[] = [
     abstract:
       "Comparative acoustic modeling study on classroom lecture audio under constrained GPU budgets.",
     program: "BSCS",
+    section: "BSCS-3A",
     academic_year: "2026-2027",
     current_term: "methods_of_research",
     current_term_label: "Methods of Research",
@@ -179,6 +182,7 @@ export const PREVIEW_GROUPS_CATALOG: GroupDetail[] = [
     abstract:
       "Completed and deployed capstone system streamlining transcript requests with QR verification.",
     program: "BSIT",
+    section: "BSIT-4B",
     academic_year: "2025-2026",
     current_term: "capstone_2",
     current_term_label: "Capstone 2",

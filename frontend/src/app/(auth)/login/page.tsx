@@ -8,7 +8,8 @@ import { getRoleHomePath, useAuth } from "@/hooks/useAuth";
 
 export default function LoginPage() {
   const router = useRouter();
-  const { user, error: authContextError, refreshProfile } = useAuth();
+  const { user, error: authContextError, refreshProfile, signInPreview } =
+    useAuth();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -107,6 +108,27 @@ export default function LoginPage() {
             {submitting ? "Signing in..." : "Sign In"}
           </button>
         </form>
+
+        <div className="mt-6 border-t border-gabay-border pt-4">
+          <p className="text-center text-[11px] font-medium text-neutral-400">
+            Quick Access
+          </p>
+          <div className="mt-2.5 grid grid-cols-3 gap-2">
+            {(["student", "adviser", "coordinator"] as const).map((role) => (
+              <button
+                key={role}
+                type="button"
+                onClick={() => {
+                  signInPreview(role, "BSCS");
+                  router.replace(getRoleHomePath(role));
+                }}
+                className="gabay-btn-light px-2 py-2 text-xs capitalize"
+              >
+                {role}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
     </div>
   );

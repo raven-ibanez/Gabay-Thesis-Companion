@@ -1,69 +1,94 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
-import { Pencil, Trash2 } from "lucide-react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
+import { CalendarRange, Trash2, X } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { StatusBadge } from "@/components/StatusBadge";
 import { useAuth } from "@/hooks/useAuth";
 import { api } from "@/lib/api";
 import { getPreviewGroup, PREVIEW_MILESTONES } from "@/lib/preview-data";
-import type { GroupDetail, Milestone, MilestoneStatus } from "@/lib/types";
+import type { GroupDetail, Milestone } from "@/lib/types";
 
-const MONTHS = [
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
+const MONTH_NAMES = [
   "January",
   "February",
   "March",
   "April",
   "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
 ];
 
-// Exact 6 vibrant bar colors from Figma Gantt Chart export
-const GANTT_BAR_CLASSES = [
-  "bg-gabay-gantt-red",
-  "bg-gabay-gantt-blue",
-  "bg-gabay-gantt-yellow",
-  "bg-gabay-gantt-green",
-  "bg-gabay-gantt-orange",
-  "bg-gabay-gantt-pink",
+const PREDEFINED_GANTT_COLORS = [
+  { label: "Red", hex: "#FF1E1E" },
+  { label: "Blue", hex: "#113BFF" },
+  { label: "Yellow", hex: "#FFE600" },
+  { label: "Green", hex: "#15E615" },
+  { label: "Orange", hex: "#FF5400" },
+  { label: "Pink", hex: "#F70C7B" },
+  { label: "Cyan", hex: "#26C2F0" },
+  { label: "Violet", hex: "#7C3AED" },
 ];
 
-const RANGE_START = new Date("2026-08-01").getTime();
-const RANGE_END = new Date("2027-05-31").getTime();
-const TOTAL_SPAN = RANGE_END - RANGE_START;
 const TODAY_MARKER = new Date("2026-10-15").getTime();
 
-function pctFromDate(dateStr: string): number {
-  const ts = new Date(dateStr).getTime();
-  if (Number.isNaN(ts)) return 0;
-  const clamped = Math.max(RANGE_START, Math.min(RANGE_END, ts));
-  return ((clamped - RANGE_START) / TOTAL_SPAN) * 100;
+function buildMonthRange(startYm: string, endYm: string) {
+  const [sy, sm] = startYm.split("-").map(Number);
+  const [ey, em] = endYm.split("-").map(Number);
+  if (!sy || !sm || !ey || !em) return [];
+  const start = new Date(sy, sm - 1, 1);
+  const end = new Date(ey, em - 1, 1);
+  if (end < start) return [];
+
+  const list: { ym: string; label: string; year: number; month: number }[] = [];
+  const cursor = new Date(start);
+  let guard = 0;
+  while (cursor <= end && guard < 24) {
+    const y = cursor.getFullYear();
+    const m = cursor.getMonth();
+    list.push({
+      ym: `${y}-${String(m + 1).padStart(2, "0")}`,
+      label: MONTH_NAMES[m],
+      year: y,
+      month: m,
+    });
+    cursor.setMonth(cursor.getMonth() + 1);
+    guard += 1;
+  }
+  return list;
 }
 
 export default function StudentGanttChartPage() {
-  const { groups, isPreviewMode, previewProgram } = useAuth();
+  const { user, groups, isPreviewMode, previewProgram } = useAuth();
   const groupId = groups[0]?.id;
+  const effectiveProgram = user?.program ?? previewProgram;
 
   const [group, setGroup] = useState<GroupDetail>(() =>
-    getPreviewGroup(previewProgram)
+    getPreviewGroup(effectiveProgram)
   );
   const [milestones, setMilestones] = useState<Milestone[]>(PREVIEW_MILESTONES);
-  const [editMode, setEditMode] = useState(false);
 
-  // Bottom "Add a task" inline form matching Figma Gantt Chart
+  // Customizable timeline range
+  const [startMonthYm, setStartMonthYm] = useState("2026-08");
+  const [endMonthYm, setEndMonthYm] = useState("2027-05");
+  const [showCustomizeMonths, setShowCustomizeMonths] = useState(false);
+
+  // Bottom "Add a task" inline form with predefined colors & color wheel
   const [taskName, setTaskName] = useState("");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
+  const [selectedColor, setSelectedColor] = useState<string>("#113BFF");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (isPreviewMode || !groupId) {
-      setGroup(getPreviewGroup(previewProgram));
+      setGroup(getPreviewGroup(effectiveProgram));
       return;
     }
     Promise.all([api.getGroup(groupId), api.listMilestones(groupId)])
@@ -72,9 +97,34 @@ export default function StudentGanttChartPage() {
         if (ms.length > 0) setMilestones(ms);
       })
       .catch(() => {});
-  }, [groupId, isPreviewMode, previewProgram]);
+  }, [groupId, isPreviewMode, effectiveProgram]);
 
-  const todayLeftPct = ((TODAY_MARKER - RANGE_START) / TOTAL_SPAN) * 100;
+  const monthsList = useMemo(() => {
+    const built = buildMonthRange(startMonthYm, endMonthYm);
+    return built.length > 0 ? built : buildMonthRange("2026-08", "2027-05");
+  }, [startMonthYm, endMonthYm]);
+
+  const rangeStart = useMemo(() => {
+    const first = monthsList[0];
+    return new Date(first.year, first.month, 1).getTime();
+  }, [monthsList]);
+
+  const rangeEnd = useMemo(() => {
+    const last = monthsList[monthsList.length - 1];
+    return new Date(last.year, last.month + 1, 0, 23, 59, 59).getTime();
+  }, [monthsList]);
+
+  const totalSpan = Math.max(rangeEnd - rangeStart, 1);
+
+  const pctFromDate = (dateStr: string): number => {
+    const ts = new Date(dateStr).getTime();
+    if (Number.isNaN(ts)) return 0;
+    const clamped = Math.max(rangeStart, Math.min(rangeEnd, ts));
+    return ((clamped - rangeStart) / totalSpan) * 100;
+  };
+
+  const todayVisible = TODAY_MARKER >= rangeStart && TODAY_MARKER <= rangeEnd;
+  const todayLeftPct = ((TODAY_MARKER - rangeStart) / totalSpan) * 100;
 
   const handleAdd = async (e: FormEvent) => {
     e.preventDefault();
@@ -93,7 +143,7 @@ export default function StudentGanttChartPage() {
           end_date: endDate,
           sort_order: milestones.length + 1,
         });
-        setMilestones((prev) => [...prev, created]);
+        setMilestones((prev) => [...prev, { ...created, color: selectedColor }]);
       } else {
         const created: Milestone = {
           id: `ms-${Date.now()}`,
@@ -105,6 +155,7 @@ export default function StudentGanttChartPage() {
           status: "not_started",
           progress_percent: 0,
           sort_order: milestones.length + 1,
+          color: selectedColor,
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         };
@@ -120,35 +171,6 @@ export default function StudentGanttChartPage() {
     }
   };
 
-  const handleUpdateProgress = async (
-    id: string,
-    progress: number,
-    status?: MilestoneStatus
-  ) => {
-    const resolvedStatus: MilestoneStatus =
-      status ??
-      (progress === 100
-        ? "completed"
-        : progress > 0
-        ? "in_progress"
-        : "not_started");
-    setMilestones((prev) =>
-      prev.map((m) =>
-        m.id === id
-          ? { ...m, progress_percent: progress, status: resolvedStatus }
-          : m
-      )
-    );
-    if (!isPreviewMode && groupId) {
-      await api
-        .updateMilestone(groupId, id, {
-          progress_percent: progress,
-          status: resolvedStatus,
-        })
-        .catch(() => {});
-    }
-  };
-
   const handleDelete = async (id: string) => {
     setMilestones((prev) => prev.filter((m) => m.id !== id));
     if (!isPreviewMode && groupId) {
@@ -158,67 +180,75 @@ export default function StudentGanttChartPage() {
 
   return (
     <AppShell breadcrumb="Gantt Chart" title="Gantt Chart">
-      {/* Main Thesis Timeline Card (Exact Figma Gantt Chart Layout) */}
+      {/* Main Thesis Timeline Card */}
       <section className="gabay-card p-6">
-        <div className="mb-5 flex items-center justify-between">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-bold text-[#0A0A0A]">
               Thesis timeline
             </h2>
             <p className="text-xs text-neutral-500">
-              {group.program} · {group.current_term_label} · AY{" "}
-              {group.academic_year}
+              {group.program === "BSCS" ? "ComSci · BSCS" : group.program} ·{" "}
+              {group.current_term_label} · AY {group.academic_year} (
+              {monthsList[0]?.label} – {monthsList[monthsList.length - 1]?.label}
+              )
             </p>
           </div>
+
           <button
             type="button"
-            onClick={() => setEditMode((v) => !v)}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-              editMode
-                ? "bg-gabay-black text-white"
-                : "text-neutral-700 hover:bg-gabay-card-muted"
-            }`}
-            title="Toggle milestone editing"
+            onClick={() => setShowCustomizeMonths(true)}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-gabay-border bg-white px-3 py-1.5 text-xs font-semibold text-neutral-700 hover:bg-gabay-card-muted"
           >
-            <Pencil className="h-3.5 w-3.5" />
-            {editMode ? "Done Editing" : "Edit"}
+            <CalendarRange className="h-3.5 w-3.5" />
+            Customize Months ({monthsList.length})
           </button>
         </div>
 
         {/* Scrollable Month Grid */}
         <div className="overflow-x-auto pb-4">
           <div className="min-w-[820px]">
-            {/* Header Row: Milestone label + 10 Months */}
+            {/* Header Row: Milestone label + Customizable Months */}
             <div className="grid grid-cols-12 border-b border-gabay-border pb-2.5 text-xs font-medium text-neutral-700">
               <div className="col-span-3 pr-3 text-neutral-500">Milestone</div>
-              <div className="col-span-9 grid grid-cols-10 text-center">
-                {MONTHS.map((month) => (
-                  <div key={month}>{month}</div>
+              <div
+                style={{
+                  gridTemplateColumns: `repeat(${monthsList.length}, minmax(0, 1fr))`,
+                }}
+                className="col-span-9 grid text-center"
+              >
+                {monthsList.map((m) => (
+                  <div key={m.ym}>{m.label}</div>
                 ))}
               </div>
             </div>
 
             {/* Bars Grid with vertical Today line */}
             <div className="relative">
-              {/* Vertical Month Gridlines + Today Line overlay */}
               <div className="pointer-events-none absolute inset-0 grid grid-cols-12">
                 <div className="col-span-3" />
-                <div className="relative col-span-9 grid grid-cols-10">
-                  {MONTHS.map((m) => (
+                <div
+                  style={{
+                    gridTemplateColumns: `repeat(${monthsList.length}, minmax(0, 1fr))`,
+                  }}
+                  className="relative col-span-9 grid"
+                >
+                  {monthsList.map((m) => (
                     <div
-                      key={m}
+                      key={m.ym}
                       className="border-l border-gabay-border/70 first:border-l"
                     />
                   ))}
-                  {/* Vertical Today Indicator Line */}
-                  <div
-                    style={{ left: `${todayLeftPct}%` }}
-                    className="absolute bottom-0 top-0 z-10 w-[1.5px] bg-neutral-600"
-                  >
-                    <span className="absolute -bottom-6 -translate-x-1/2 rounded bg-[#111827] px-2 py-0.5 text-[10px] font-semibold text-white">
-                      Today
-                    </span>
-                  </div>
+                  {todayVisible && (
+                    <div
+                      style={{ left: `${todayLeftPct}%` }}
+                      className="absolute bottom-0 top-0 z-10 w-[1.5px] bg-neutral-600"
+                    >
+                      <span className="absolute -bottom-6 -translate-x-1/2 rounded bg-[#111827] px-2 py-0.5 text-[10px] font-semibold text-white">
+                        Today
+                      </span>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -228,24 +258,37 @@ export default function StudentGanttChartPage() {
                   const left = pctFromDate(m.start_date);
                   const right = pctFromDate(m.end_date);
                   const width = Math.max(right - left, 4.5);
-                  const barColor =
-                    GANTT_BAR_CLASSES[idx % GANTT_BAR_CLASSES.length];
+                  const barHex =
+                    m.color ||
+                    PREDEFINED_GANTT_COLORS[
+                      idx % PREDEFINED_GANTT_COLORS.length
+                    ].hex;
 
                   return (
                     <div
                       key={m.id}
-                      className="grid grid-cols-12 items-center py-3"
+                      className="group grid grid-cols-12 items-center py-3"
                     >
-                      <div className="col-span-3 pr-4">
-                        <p className="truncate text-xs font-semibold text-[#0A0A0A]">
-                          {m.title}
-                        </p>
-                        <div className="mt-0.5 flex items-center gap-2 text-[10px] text-neutral-500">
-                          <span>
-                            {m.start_date.slice(5)} → {m.end_date.slice(5)}
-                          </span>
-                          <StatusBadge status={m.status} variant="text" />
+                      <div className="col-span-3 flex items-center justify-between gap-2 pr-4">
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-semibold text-[#0A0A0A]">
+                            {m.title}
+                          </p>
+                          <div className="mt-0.5 flex items-center gap-2 text-[10px] text-neutral-500">
+                            <span>
+                              {m.start_date.slice(5)} → {m.end_date.slice(5)}
+                            </span>
+                            <StatusBadge status={m.status} variant="text" />
+                          </div>
                         </div>
+                        <button
+                          type="button"
+                          onClick={() => void handleDelete(m.id)}
+                          title="Remove milestone"
+                          className="opacity-0 transition group-hover:opacity-100 text-neutral-400 hover:text-gabay-status-returned"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
                       </div>
 
                       <div className="relative col-span-9 h-7">
@@ -253,44 +296,12 @@ export default function StudentGanttChartPage() {
                           style={{
                             left: `${Math.min(left, 95)}%`,
                             width: `${Math.min(width, 100 - Math.min(left, 95))}%`,
+                            backgroundColor: barHex,
                           }}
                           title={`${m.title} (${m.start_date} to ${m.end_date}) · ${m.progress_percent}%`}
-                          className={`absolute top-1/2 h-4 -translate-y-1/2 rounded-[5px] shadow-gantt-bar transition-all ${barColor}`}
+                          className="absolute top-1/2 h-4 -translate-y-1/2 rounded-[5px] shadow-gantt-bar transition-all"
                         />
                       </div>
-
-                      {editMode && (
-                        <div className="col-span-12 mt-2 flex flex-wrap items-center justify-end gap-3 rounded-lg bg-gabay-canvas px-3 py-2 text-xs">
-                          <label className="flex items-center gap-2 text-neutral-600">
-                            Progress:
-                            <input
-                              type="range"
-                              min={0}
-                              max={100}
-                              step={5}
-                              value={m.progress_percent}
-                              onChange={(e) =>
-                                void handleUpdateProgress(
-                                  m.id,
-                                  Number(e.target.value)
-                                )
-                              }
-                              className="w-28 accent-gabay-cobalt"
-                            />
-                            <span className="w-8 font-bold text-[#0A0A0A]">
-                              {m.progress_percent}%
-                            </span>
-                          </label>
-                          <button
-                            type="button"
-                            onClick={() => void handleDelete(m.id)}
-                            className="inline-flex items-center gap-1 font-semibold text-gabay-status-returned hover:underline"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                            Remove
-                          </button>
-                        </div>
-                      )}
                     </div>
                   );
                 })}
@@ -300,73 +311,128 @@ export default function StudentGanttChartPage() {
         </div>
       </section>
 
-      {/* Bottom "Add a task" Section (Exact Figma Gantt Chart Divider + Inline Controls) */}
+      {/* Bottom "Add a task" Section with Color Palette & Color Wheel */}
       <section className="mt-8">
         <h2 className="text-sm font-bold text-[#0A0A0A]">Add a task</h2>
         <div className="mt-1.5 border-t-2 border-black pt-4">
-          <form
-            onSubmit={handleAdd}
-            className="grid items-end gap-4 sm:grid-cols-12"
-          >
-            <div className="sm:col-span-5">
-              <label className="mb-1.5 block text-xs font-medium text-neutral-700">
-                Task name
-              </label>
-              <input
-                required
-                value={taskName}
-                onChange={(e) => setTaskName(e.target.value)}
-                placeholder="e.g. Pre-Defense Revision Matrix"
-                className="gabay-input shadow-card"
-              />
+          <form onSubmit={handleAdd} className="space-y-4">
+            <div className="grid items-end gap-4 sm:grid-cols-12">
+              <div className="sm:col-span-5">
+                <label className="mb-1.5 block text-xs font-medium text-neutral-700">
+                  Task name
+                </label>
+                <input
+                  required
+                  value={taskName}
+                  onChange={(e) => setTaskName(e.target.value)}
+                  placeholder="e.g. Pre-Defense Revision Matrix"
+                  className="gabay-input shadow-card"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="mb-1.5 block text-xs font-medium text-neutral-700">
+                  Start date
+                </label>
+                <input
+                  required
+                  type="date"
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                  className="gabay-input shadow-card"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="mb-1.5 block text-xs font-medium text-neutral-700">
+                  End date
+                </label>
+                <input
+                  required
+                  type="date"
+                  value={endDate}
+                  onChange={(e) => setEndDate(e.target.value)}
+                  className="gabay-input shadow-card"
+                />
+              </div>
+
+              <div className="flex items-center gap-2.5 sm:col-span-3">
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="gabay-btn-cobalt flex-1 py-2.5 text-xs"
+                >
+                  {saving ? "Adding..." : "Add"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTaskName("");
+                    setStartDate("");
+                    setEndDate("");
+                    setError(null);
+                  }}
+                  className="gabay-btn-light flex-1 py-2.5 text-xs"
+                >
+                  Cancel
+                </button>
+              </div>
             </div>
 
-            <div className="sm:col-span-2">
-              <label className="mb-1.5 block text-xs font-medium text-neutral-700">
-                Start date
-              </label>
-              <input
-                required
-                type="date"
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-                className="gabay-input shadow-card"
-              />
-            </div>
+            {/* Color Palette: Predefined Swatches + Color Wheel */}
+            <div className="flex flex-wrap items-center gap-3 rounded-card border border-gabay-border bg-white px-4 py-3 shadow-card">
+              <span className="text-xs font-semibold text-neutral-700">
+                Bar Color Palette:
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                {PREDEFINED_GANTT_COLORS.map((swatch) => {
+                  const active =
+                    selectedColor.toLowerCase() === swatch.hex.toLowerCase();
+                  return (
+                    <button
+                      key={swatch.hex}
+                      type="button"
+                      onClick={() => setSelectedColor(swatch.hex)}
+                      title={`${swatch.label} (${swatch.hex})`}
+                      style={{ backgroundColor: swatch.hex }}
+                      className={`h-6 w-6 rounded-full border transition ${
+                        active
+                          ? "scale-110 border-black ring-2 ring-black/25"
+                          : "border-black/15 hover:scale-105"
+                      }`}
+                    />
+                  );
+                })}
+              </div>
 
-            <div className="sm:col-span-2">
-              <label className="mb-1.5 block text-xs font-medium text-neutral-700">
-                End date
-              </label>
-              <input
-                required
-                type="date"
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                className="gabay-input shadow-card"
-              />
-            </div>
+              <div className="h-5 w-px bg-gabay-border" />
 
-            <div className="flex items-center gap-2.5 sm:col-span-3">
-              <button
-                type="submit"
-                disabled={saving}
-                className="gabay-btn-cobalt flex-1 py-2.5 text-xs"
-              >
-                {saving ? "Adding..." : "Add"}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setTaskName("");
-                  setStartDate("");
-                  setEndDate("");
-                  setError(null);
-                }}
-                className="gabay-btn-light flex-1 py-2.5 text-xs"
-              >
-                Cancel
-              </button>
+              <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-neutral-700">
+                <span
+                  title="Pick any custom color from color wheel"
+                  style={{
+                    background:
+                      "conic-gradient(red, yellow, lime, aqua, blue, magenta, red)",
+                  }}
+                  className="relative flex h-7 w-7 items-center justify-center rounded-full border border-neutral-300 shadow-sm"
+                >
+                  <span
+                    style={{ backgroundColor: selectedColor }}
+                    className="h-3.5 w-3.5 rounded-full border border-white shadow"
+                  />
+                  <input
+                    type="color"
+                    value={selectedColor}
+                    onChange={(e) => setSelectedColor(e.target.value)}
+                    aria-label="Custom color wheel"
+                    className="absolute inset-0 cursor-pointer opacity-0"
+                  />
+                </span>
+                <span>Color Wheel</span>
+                <span className="rounded bg-gabay-card-muted px-2 py-0.5 font-mono text-[11px] uppercase text-neutral-700">
+                  {selectedColor}
+                </span>
+              </label>
             </div>
           </form>
 
@@ -377,6 +443,87 @@ export default function StudentGanttChartPage() {
           )}
         </div>
       </section>
+
+      {/* Customize Gantt Months Modal */}
+      {showCustomizeMonths && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-panel border border-gabay-border bg-white p-6 shadow-card-md">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-[#0A0A0A]">
+                Customize Timeline Months
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowCustomizeMonths(false)}
+                className="rounded-lg p-1 text-neutral-400 hover:bg-gabay-card-muted hover:text-black"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-4 text-xs">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="font-semibold text-neutral-700">
+                    Start Month
+                  </label>
+                  <input
+                    type="month"
+                    value={startMonthYm}
+                    onChange={(e) => setStartMonthYm(e.target.value)}
+                    className="gabay-input mt-1 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="font-semibold text-neutral-700">
+                    End Month
+                  </label>
+                  <input
+                    type="month"
+                    value={endMonthYm}
+                    onChange={(e) => setEndMonthYm(e.target.value)}
+                    className="gabay-input mt-1 text-xs"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <p className="font-semibold text-neutral-700">Quick Presets</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {[
+                    { label: "Aug – May (10 mo)", s: "2026-08", e: "2027-05" },
+                    { label: "Aug – Dec (5 mo)", s: "2026-08", e: "2026-12" },
+                    { label: "Jan – May (5 mo)", s: "2027-01", e: "2027-05" },
+                    { label: "Full Year (12 mo)", s: "2026-06", e: "2027-05" },
+                  ].map((p) => (
+                    <button
+                      key={p.label}
+                      type="button"
+                      onClick={() => {
+                        setStartMonthYm(p.s);
+                        setEndMonthYm(p.e);
+                      }}
+                      className="rounded-full border border-gabay-border bg-gabay-canvas px-3 py-1.5 font-semibold text-neutral-700 hover:bg-neutral-200"
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex justify-end pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowCustomizeMonths(false)}
+                  className="gabay-btn-dark text-xs"
+                >
+                  Apply Timeline
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </AppShell>
   );
 }

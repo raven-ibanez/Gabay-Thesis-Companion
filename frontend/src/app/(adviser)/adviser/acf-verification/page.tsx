@@ -137,9 +137,6 @@ export default function AdviserAcfVerificationPage() {
         <section className="gabay-card flex flex-col p-6 lg:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-base font-bold text-[#0A0A0A]">Manage ACF</h2>
-            <span className="text-xs font-semibold text-gabay-link">
-              View all {queue.length} logs
-            </span>
           </div>
 
           {/* Filter Bar */}
@@ -304,9 +301,6 @@ export default function AdviserAcfVerificationPage() {
             <h2 className="text-base font-bold text-[#0A0A0A]">
               Consultation History
             </h2>
-            <span className="text-xs font-semibold text-gabay-link">
-              View all {historyItems.length} logs
-            </span>
           </div>
 
           <div className="mt-4 space-y-3">
